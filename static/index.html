@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Todo App</title>
+    <style>
+        body { font-family: system-ui; max-width: 600px; margin: 30px auto; padding: 0 16px; }
+        .controls { display: flex; gap: 8px; margin: 15px 0; }
+        input { flex: 1; padding: 8px; font-size: 16px; }
+        button { padding: 8px 12px; cursor: pointer; }
+        ul { list-style: none; padding: 0; }
+        li { padding: 10px; border: 1px solid #ddd; margin: 8px 0; display: flex; gap: 8px; align-items: center; }
+        .title { flex: 1; }
+        .done { text-decoration: line-through; color: #999; }
+        .error { color: red; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <h1>Todo App</h1>
+    <div class="controls">
+        <input id="input" type="text" placeholder="Add a todo..." />
+        <button id="btn">Add</button>
+    </div>
+    <div id="msg" class="error"></div>
+    <ul id="list"></ul>
+
+    <script>
+        const API = '/api/todos';
+        const input = document.getElementById('input');
+        const btn = document.getElementById('btn');
+        const list = document.getElementById('list');
+        const msg = document.getElementById('msg');
+
+        function showMsg(text, isError = false) {
+            msg.textContent = text;
+            msg.style.color = isError ? 'red' : 'green';
+            setTimeout(() => msg.textContent = '', 3000);
+        }
+
+        async function loadTodos() {
+            try {
+                const res = await fetch(API);
+                const todos = await res.json();
+                renderTodos(todos);
+            } catch (err) {
+                showMsg('Failed to load', true);
+            }
+        }
+
+        async function addTodo() {
+            const title = input.value.trim();
+            if (!title) return;
+            try {
+                await fetch(API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title })
+                });
+                input.value = '';
+                loadTodos();
+            } catch (err) {
+                showMsg('Failed to add', true);
+            }
+        }
+
+        async function toggleTodo(todo) {
+            try {
+                await fetch(API + '/' + todo.id, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...todo, completed: !todo.completed })
+                });
+                loadTodos();
+            } catch (err) {
+                showMsg('Failed to update', true);
+            }
+        }
+
+        async function deleteTodo(id) {
+            if (!confirm('Delete?')) return;
+            try {
+                await fetch(API + '/' + id, { method: 'DELETE' });
+                loadTodos();
+            } catch (err) {
+                showMsg('Failed to delete', true);
+            }
+        }
+
+        function renderTodos(todos) {
+            list.innerHTML = '';
+            if (!todos.length) {
+                list.innerHTML = '<li>No todos</li>';
+                return;
+            }
+            todos.forEach(t => {
+                const li = document.createElement('li');
+                const title = document.createElement('div');
+                title.className = 'title';
+                title.textContent = t.title;
+                if (t.completed) title.classList.add('done');
+
+                const doneBtn = document.createElement('button');
+                doneBtn.textContent = t.completed ? 'Undo' : 'Done';
+                doneBtn.onclick = () => toggleTodo(t);
+
+                const delBtn = document.createElement('button');
+                delBtn.textContent = 'Delete';
+                delBtn.onclick = () => deleteTodo(t.id);
+
+                li.appendChild(title);
+                li.appendChild(doneBtn);
+                li.appendChild(delBtn);
+                list.appendChild(li);
+            });
+        }
+
+        btn.addEventListener('click', addTodo);
+        input.addEventListener('keydown', e => e.key === 'Enter' && addTodo());
+        loadTodos();
+    </script>
+</body>
+</html>
